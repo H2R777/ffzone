@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Visitor reads and the download flow go through server functions in `src/lib/files.functions.ts`; storage buckets are private, so images and downloads are served as signed links made on the server. Why: the workspace blocks public buckets.
+- The ad-before-download rule is enforced on the server with a one-use ticket (`download_tickets`), not only by the countdown in the browser. Why: the download link must not be obtainable without waiting.
+- Admin file management runs in the browser against the database and storage rules gated by `has_role(..., 'admin')`. Why: large uploads go straight to storage, not through the server.

@@ -1,0 +1,122 @@
+// Browser-side file management for the signed-in admin. Database and storage rules
+// only let an admin account through.
+import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+
+import type { SectionSlug } from "./sections";
+
+export type AdminFile = Database["public"]["Tables"]["files"]["Row"] & {
+  imageUrl: string | null;
+};
+
+export type FileFormValues = {
+  section: SectionSlug;
+  name: string;
+  description: string;
+  file: File | null;
+  image: File | null;
+};
+
+function storageKey(file: File): string {
+  const match = /\.([A-Za-z0-9]{1,10})$/.exec(file.name);
+  const ext = match?.[1] ? `.${match[1].toLowerCase()}` : "";
+  return `${crypto.randomUUID()}${ext}`;
+}
+
+async function upload(bucket: "downloads" | "file-images", file: File): Promise<string> {
+  const path = storageKey(file);
+  const { error } = await supabase.storage
+    .from(bucket)
+    .upload(path, file, { contentType: file.type || "application/octet-stream" });
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+async function removeObject(bucket: "downloads" | "file-images", path: string | null) {
+  if (!path) return;
+  const { error } = await supabase.storage.from(bucket).remove([path]);
+  if (error) console.error("Could not remove old upload", error);
+}
+
+export async function isAdmin(userId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (error) throw new Error(error.message);
+  return data === true;
+}
+
+export async function listAdminFiles(): Promise<AdminFile[]> {
+  const { data, error } = await supabase
+    .from("files")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .order("id")
+    .limit(1000);
+  if (error) throw new Error(error.message);
+
+  const paths = data.flatMap((row) => (row.image_path ? [row.image_path] : []));
+  const urlByPath = new Map<string, string>();
+  if (paths.length > 0) {
+    const { data: signed } = await supabase.storage
+      .from("file-images")
+      .createSignedUrls(paths, 60 * 60);
+    for (const item of signed ?? []) {
+      if (item.path && item.signedUrl) urlByPath.set(item.path, item.signedUrl);
+    }
+  }
+  return data.map((row) => ({
+    ...row,
+    imageUrl: row.image_path ? (urlByPath.get(row.image_path) ?? null) : null,
+  }));
+}
+
+export async function createFile(values: FileFormValues): Promise<void> {
+  if (!values.file) throw new Error("اختر الملف أولاً");
+  const filePath = await upload("downloads", values.file);
+  const imagePath = values.image ? await upload("file-images", values.image) : null;
+  const { error } = await supabase.from("files").insert({
+    section: values.section,
+    name: values.name,
+    description: values.description,
+    file_path: filePath,
+    file_name: values.file.name,
+    size_bytes: values.file.size,
+    image_path: imagePath,
+  });
+  if (error) {
+    await removeObject("downloads", filePath);
+    await removeObject("file-images", imagePath);
+    throw new Error(error.message);
+  }
+}
+
+export async function updateFile(current: AdminFile, values: FileFormValues): Promise<void> {
+  const filePath = values.file ? await upload("downloads", values.file) : null;
+  const imagePath = values.image ? await upload("file-images", values.image) : null;
+  const { error } = await supabase
+    .from("files")
+    .update({
+      section: values.section,
+      name: values.name,
+      description: values.description,
+      updated_at: new Date().toISOString(),
+      ...(values.file && filePath
+        ? { file_path: filePath, file_name: values.file.name, size_bytes: values.file.size }
+        : {}),
+      ...(imagePath ? { image_path: imagePath } : {}),
+    })
+    .eq("id", current.id);
+  if (error) {
+    await removeObject("downloads", filePath);
+    await removeObject("file-images", imagePath);
+    throw new Error(error.message);
+  }
+  if (filePath) await removeObject("downloads", current.file_path);
+  if (imagePath) await removeObject("file-images", current.image_path);
+}
+
+export async function deleteFile(current: AdminFile): Promise<void> {
+  const { error } = await supabase.from("files").delete().eq("id", current.id);
+  if (error) throw new Error(error.message);
+  await removeObject("downloads", current.file_path);
+  await removeObject("file-images", current.image_path);
+}
