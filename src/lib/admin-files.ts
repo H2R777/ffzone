@@ -92,7 +92,7 @@ export async function createFile(values: FileFormValues): Promise<void> {
 export async function updateFile(current: AdminFile, values: FileFormValues): Promise<void> {
   const filePath = values.file ? await upload("downloads", values.file) : null;
   const imagePath = values.image ? await upload("file-images", values.image) : null;
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from("files")
     .update({
       section: values.section,
@@ -104,19 +104,27 @@ export async function updateFile(current: AdminFile, values: FileFormValues): Pr
         : {}),
       ...(imagePath ? { image_path: imagePath } : {}),
     })
-    .eq("id", current.id);
-  if (error) {
+    .eq("id", current.id)
+    .select("id");
+  // A change the rules refuse comes back as zero rows, not as an error.
+  const failure = error?.message ?? (updated.length === 0 ? "غير مسموح" : null);
+  if (failure) {
     await removeObject("downloads", filePath);
     await removeObject("file-images", imagePath);
-    throw new Error(error.message);
+    throw new Error(failure);
   }
   if (filePath) await removeObject("downloads", current.file_path);
   if (imagePath) await removeObject("file-images", current.image_path);
 }
 
 export async function deleteFile(current: AdminFile): Promise<void> {
-  const { error } = await supabase.from("files").delete().eq("id", current.id);
+  const { data: deleted, error } = await supabase
+    .from("files")
+    .delete()
+    .eq("id", current.id)
+    .select("id");
   if (error) throw new Error(error.message);
+  if (deleted.length === 0) throw new Error("غير مسموح");
   await removeObject("downloads", current.file_path);
   await removeObject("file-images", current.image_path);
 }
