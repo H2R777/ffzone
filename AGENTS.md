@@ -34,3 +34,4 @@ use the editor.
 - Visitor reads and the download flow go through server functions in `src/lib/files.functions.ts`; storage buckets are private, so images and downloads are served as signed links made on the server. Why: the workspace blocks public buckets.
 - The ad-before-download rule is enforced on the server with a one-use ticket (`download_tickets`), not only by the countdown in the browser. Why: the download link must not be obtainable without waiting.
 - Admin file management runs in the browser against the database and storage rules gated by `has_role(..., 'admin')`. Why: large uploads go straight to storage, not through the server.
+- A file is either uploaded (`file_path`) or a link to another site (`external_url`); both go through the same ticket flow and count downloads the same way. Why: downloads of linked files cost the owner nothing.

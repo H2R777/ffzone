@@ -49,8 +49,9 @@ export type Database = {
           created_at: string
           description: string
           download_count: number
-          file_name: string
-          file_path: string
+          external_url: string | null
+          file_name: string | null
+          file_path: string | null
           id: string
           image_path: string | null
           name: string
@@ -63,8 +64,9 @@ export type Database = {
           created_at?: string
           description?: string
           download_count?: number
-          file_name: string
-          file_path: string
+          external_url?: string | null
+          file_name?: string | null
+          file_path?: string | null
           id?: string
           image_path?: string | null
           name: string
@@ -76,8 +78,9 @@ export type Database = {
           created_at?: string
           description?: string
           download_count?: number
-          file_name?: string
-          file_path?: string
+          external_url?: string | null
+          file_name?: string | null
+          file_path?: string | null
           id?: string
           image_path?: string | null
           name?: string

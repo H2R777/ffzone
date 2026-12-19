@@ -28,12 +28,24 @@ export function AdminFileForm({ current, pending, onSubmit }: Props) {
   );
   const [name, setName] = useState(current?.name ?? "");
   const [description, setDescription] = useState(current?.description ?? "");
+  const [link, setLink] = useState(current?.external_url ?? "");
+  const [sizeMb, setSizeMb] = useState(
+    current?.external_url ? String(Math.round(Number(current.size_bytes) / 1048576)) : "",
+  );
   const [file, setFile] = useState<File | null>(null);
   const [image, setImage] = useState<File | null>(null);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onSubmit({ section, name: name.trim(), description: description.trim(), file, image });
+    onSubmit({
+      section,
+      name: name.trim(),
+      description: description.trim(),
+      link,
+      sizeMb: Number(sizeMb) || 0,
+      file,
+      image,
+    });
   };
 
   return (
@@ -79,25 +91,58 @@ export function AdminFileForm({ current, pending, onSubmit }: Props) {
         />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="file-upload">{current ? "تبديل الملف (اختياري)" : "الملف"}</Label>
+        <Label htmlFor="file-link">رابط التحميل (MediaFire أو Google Drive)</Label>
         <Input
-          id="file-upload"
-          type="file"
-          required={!current}
-          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+          id="file-link"
+          type="url"
+          dir="ltr"
+          inputMode="url"
+          placeholder="https://"
+          value={link}
+          onChange={(event) => setLink(event.target.value)}
         />
         <p className="text-xs text-muted-foreground">
-          {file ? (
-            <span dir="ltr">{formatBytes(file.size)}</span>
-          ) : current ? (
-            <>
-              الملف الحالي: <span dir="ltr">{current.file_name}</span>
-            </>
-          ) : (
-            "الحد الأقصى 2 GB"
-          )}
+          مجاني: الملف يبقى في موقع آخر والزائر يُرسل إليه بعد الإعلان.
         </p>
       </div>
+      {link.trim() ? (
+        <div className="grid gap-2">
+          <Label htmlFor="file-size">الحجم (MB)</Label>
+          <Input
+            id="file-size"
+            type="number"
+            dir="ltr"
+            min={0}
+            step="any"
+            inputMode="decimal"
+            required
+            value={sizeMb}
+            onChange={(event) => setSizeMb(event.target.value)}
+          />
+        </div>
+      ) : (
+        <div className="grid gap-2">
+          <Label htmlFor="file-upload">
+            {current ? "تبديل الملف المرفوع (اختياري)" : "أو ارفع ملفاً صغيراً هنا"}
+          </Label>
+          <Input
+            id="file-upload"
+            type="file"
+            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+          />
+          <p className="text-xs text-muted-foreground">
+            {file ? (
+              <span dir="ltr">{formatBytes(file.size)}</span>
+            ) : current?.file_name ? (
+              <>
+                الملف الحالي: <span dir="ltr">{current.file_name}</span>
+              </>
+            ) : (
+              "الرفع هنا يستهلك من رصيدك مع كل تحميل."
+            )}
+          </p>
+        </div>
+      )}
       <div className="grid gap-2">
         <Label htmlFor="file-image">{current ? "تبديل الصورة (اختياري)" : "الصورة"}</Label>
         <Input

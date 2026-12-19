@@ -12,7 +12,8 @@ export type PublicFile = {
   downloadCount: number;
 };
 
-export type RedeemResult = { ok: true; url: string } | { ok: false; reason: "too_early" | "invalid" };
+export type RedeemResult =
+  | { ok: true; url: string; external: boolean } | { ok: false; reason: "too_early" | "invalid" };
 
 // Signed links are made with the server's backend address; the browser may need the public one.
 function browserUrl(signedUrl: string): string {
@@ -103,16 +104,24 @@ export async function redeemTicket(ticketId: string): Promise<RedeemResult> {
 
   const { data: file } = await supabaseAdmin
     .from("files")
-    .select("id, file_path, file_name")
+    .select("id, file_path, file_name, external_url")
     .eq("id", ticket.file_id)
     .maybeSingle();
   if (!file) return { ok: false, reason: "invalid" };
 
-  const { data: signed, error: signError } = await supabaseAdmin.storage
-    .from("downloads")
-    .createSignedUrl(file.file_path, 60 * 10, { download: file.file_name });
-  if (signError || !signed?.signedUrl) {
-    console.error("Could not sign download link", signError);
+  let url: string;
+  if (file.external_url) {
+    url = file.external_url;
+  } else if (file.file_path) {
+    const { data: signed, error: signError } = await supabaseAdmin.storage
+      .from("downloads")
+      .createSignedUrl(file.file_path, 60 * 10, { download: file.file_name ?? true });
+    if (signError || !signed?.signedUrl) {
+      console.error("Could not sign download link", signError);
+      return { ok: false, reason: "invalid" };
+    }
+    url = browserUrl(signed.signedUrl);
+  } else {
     return { ok: false, reason: "invalid" };
   }
 
@@ -130,5 +139,5 @@ export async function redeemTicket(ticketId: string): Promise<RedeemResult> {
   });
   if (countError) console.error("Could not count download", countError);
 
-  return { ok: true, url: browserUrl(signed.signedUrl) };
+  return { ok: true, url, external: file.external_url !== null };
 }

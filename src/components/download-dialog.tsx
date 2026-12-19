@@ -58,6 +58,11 @@ export function DownloadDialog({ file, onClose }: Props) {
         );
         return;
       }
+      if (result.external) {
+        // The file lives on another site: send the visitor there.
+        window.location.assign(result.url);
+        return;
+      }
       const link = document.createElement("a");
       link.href = result.url;
       link.rel = "noopener";

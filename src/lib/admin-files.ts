@@ -3,6 +3,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
+import { isDownloadLink, mbToBytes } from "./download-link";
 import type { SectionSlug } from "./sections";
 
 export type AdminFile = Database["public"]["Tables"]["files"]["Row"] & {
@@ -13,6 +14,9 @@ export type FileFormValues = {
   section: SectionSlug;
   name: string;
   description: string;
+  // A link to the file on another site; when set, nothing is uploaded here.
+  link: string;
+  sizeMb: number;
   file: File | null;
   image: File | null;
 };
@@ -69,17 +73,26 @@ export async function listAdminFiles(): Promise<AdminFile[]> {
   }));
 }
 
+function checkedLink(values: FileFormValues): string | null {
+  const link = values.link.trim();
+  if (!link) return null;
+  if (!isDownloadLink(link)) throw new Error("الرابط يجب أن يبدأ بـ https://");
+  return link;
+}
+
 export async function createFile(values: FileFormValues): Promise<void> {
-  if (!values.file) throw new Error("اختر الملف أولاً");
-  const filePath = await upload("downloads", values.file);
+  const link = checkedLink(values);
+  if (!link && !values.file) throw new Error("أضف رابط التحميل أو اختر ملفاً");
+  const filePath = !link && values.file ? await upload("downloads", values.file) : null;
   const imagePath = values.image ? await upload("file-images", values.image) : null;
   const { error } = await supabase.from("files").insert({
     section: values.section,
     name: values.name,
     description: values.description,
+    external_url: link,
     file_path: filePath,
-    file_name: values.file.name,
-    size_bytes: values.file.size,
+    file_name: link ? null : (values.file?.name ?? null),
+    size_bytes: link ? mbToBytes(values.sizeMb) : (values.file?.size ?? 0),
     image_path: imagePath,
   });
   if (error) {
@@ -90,7 +103,8 @@ export async function createFile(values: FileFormValues): Promise<void> {
 }
 
 export async function updateFile(current: AdminFile, values: FileFormValues): Promise<void> {
-  const filePath = values.file ? await upload("downloads", values.file) : null;
+  const link = checkedLink(values);
+  const filePath = !link && values.file ? await upload("downloads", values.file) : null;
   const imagePath = values.image ? await upload("file-images", values.image) : null;
   const { data: updated, error } = await supabase
     .from("files")
@@ -99,9 +113,21 @@ export async function updateFile(current: AdminFile, values: FileFormValues): Pr
       name: values.name,
       description: values.description,
       updated_at: new Date().toISOString(),
-      ...(values.file && filePath
-        ? { file_path: filePath, file_name: values.file.name, size_bytes: values.file.size }
-        : {}),
+      ...(link
+        ? {
+            external_url: link,
+            file_path: null,
+            file_name: null,
+            size_bytes: mbToBytes(values.sizeMb),
+          }
+        : values.file && filePath
+          ? {
+              external_url: null,
+              file_path: filePath,
+              file_name: values.file.name,
+              size_bytes: values.file.size,
+            }
+          : {}),
       ...(imagePath ? { image_path: imagePath } : {}),
     })
     .eq("id", current.id)
@@ -113,7 +139,7 @@ export async function updateFile(current: AdminFile, values: FileFormValues): Pr
     await removeObject("file-images", imagePath);
     throw new Error(failure);
   }
-  if (filePath) await removeObject("downloads", current.file_path);
+  if (link || filePath) await removeObject("downloads", current.file_path);
   if (imagePath) await removeObject("file-images", current.image_path);
 }
 
