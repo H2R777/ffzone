@@ -107,7 +107,7 @@ export async function updateFile(current: AdminFile, values: FileFormValues): Pr
     .eq("id", current.id)
     .select("id");
   // A change the rules refuse comes back as zero rows, not as an error.
-  const failure = error?.message ?? (updated.length === 0 ? "غير مسموح" : null);
+  const failure = error?.message ?? ((updated ?? []).length === 0 ? "غير مسموح" : null);
   if (failure) {
     await removeObject("downloads", filePath);
     await removeObject("file-images", imagePath);
