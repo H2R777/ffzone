@@ -35,4 +35,7 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  // @see: Vite warning about sonner externalization — rolldown handles this.
+  // The tanstack-start config already manages plugin loading; adding manual
+  // external config may conflict with the Lovable preset.
 });
