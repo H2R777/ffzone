@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, Loader2, Lock } from "lucide-react";
+import { Code2, Download, Loader2, Lock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -12,18 +12,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AD_SECONDS, secondsLeft } from "@/lib/ad-gate";
 import { finishDownload, startDownload } from "@/lib/files.functions";
 import type { PublicFile } from "@/lib/files.server";
-
-// 5 seconds delay
-const SECONDS = 5;
 
 type Props = {
   file: PublicFile;
   onClose: () => void;
 };
 
-// Mount one per download attempt (key it on the file) so each attempt gets its own ad.
+// 15 seconds required delay
+const SECONDS = 15;
+
 export function DownloadDialog({ file, onClose }: Props) {
   const queryClient = useQueryClient();
   const start = useServerFn(startDownload);
@@ -32,7 +32,6 @@ export function DownloadDialog({ file, onClose }: Props) {
   const [remaining, setRemaining] = useState(SECONDS);
   const started = useRef(false);
 
-  // Kept in state: the effect below starts the request, and its result must survive a remount.
   const [ticketId, setTicketId] = useState<string | null>(null);
   const [startFailed, setStartFailed] = useState(false);
 
@@ -61,7 +60,6 @@ export function DownloadDialog({ file, onClose }: Props) {
         return;
       }
       if (result.external) {
-        // The file lives on another site: send the visitor there.
         window.location.assign(result.url);
         return;
       }
@@ -86,7 +84,7 @@ export function DownloadDialog({ file, onClose }: Props) {
 
   useEffect(() => {
     if (readyAt === null) return;
-    const tick = () => setRemaining(Math.max(0, Math.ceil((readyAt - Date.now()) / 1000)));
+    const tick = () => setRemaining(secondsLeft(readyAt, Date.now()));
     tick();
     const timer = window.setInterval(tick, 250);
     return () => window.clearInterval(timer);
@@ -100,17 +98,22 @@ export function DownloadDialog({ file, onClose }: Props) {
       <DialogContent className="max-w-md">
         <DialogHeader className="text-start">
           <DialogTitle className="font-display text-xl">{file.name}</DialogTitle>
-          <DialogDescription>شاهد الإعلان حتى النهاية ليُفتح زر التحميل.</DialogDescription>
+          <DialogDescription>انتظر حتى اكتمال العداد ليفتح زر التحميل.</DialogDescription>
         </DialogHeader>
 
-        <div
-          id="ad-slot"
-          className="ad-stripes relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg border border-border bg-muted"
-        >
-          <span className="absolute start-2 top-2 rounded-sm bg-background/80 px-1.5 py-0.5 text-[11px] text-muted-foreground">
-            إعلان
-          </span>
-          <p className="px-6 text-center text-sm text-muted-foreground">مساحة الإعلان</p>
+        {/* Custom Visual Placeholder instead of empty ad box */}
+        <div className="relative flex min-h-[140px] flex-col items-center justify-center rounded-xl border border-border/80 bg-gradient-to-b from-muted/50 to-muted/20 p-6 text-center">
+          <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Code2 className="h-5 w-5" />
+          </div>
+          <p className="text-sm font-medium text-foreground">تجهيز حزمة الملفات</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {unlocked ? "تم التحقق، الرابط جاهز للتحميل" : "يرجى الانتظار حتى اكتمال المعالجة"}
+          </p>
+          <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-background px-3 py-1 font-mono text-xs font-semibold text-primary shadow-sm border border-border">
+            <Download className="h-3 w-3" />
+            <span>FILE PAYLOAD READY</span>
+          </div>
         </div>
 
         <div
@@ -119,7 +122,7 @@ export function DownloadDialog({ file, onClose }: Props) {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progress)}
-          aria-label="تقدّم الإعلان"
+          aria-label="تقدّم التجهيز"
         >
           <div
             className="bg-flame h-full transition-[width] duration-300 ease-linear"
@@ -153,7 +156,7 @@ export function DownloadDialog({ file, onClose }: Props) {
             ) : (
               <>
                 <Lock />
-                {readyAt === null ? "جارٍ تحميل الإعلان…" : `انتظر ${remaining} ثانية`}
+                {readyAt === null ? "جارٍ التحقق…" : `انتظر ${remaining} ثانية`}
               </>
             )}
           </Button>
