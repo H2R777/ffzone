@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Code2, Download, Loader2, Lock } from "lucide-react";
+import { Cpu, Download, Loader2, Lock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -12,7 +12,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { AD_SECONDS, secondsLeft } from "@/lib/ad-gate";
 import { finishDownload, startDownload } from "@/lib/files.functions";
 import type { PublicFile } from "@/lib/files.server";
 
@@ -84,7 +83,7 @@ export function DownloadDialog({ file, onClose }: Props) {
 
   useEffect(() => {
     if (readyAt === null) return;
-    const tick = () => setRemaining(secondsLeft(readyAt, Date.now()));
+    const tick = () => setRemaining(Math.max(0, Math.ceil((readyAt - Date.now()) / 1000)));
     tick();
     const timer = window.setInterval(tick, 250);
     return () => window.clearInterval(timer);
@@ -95,29 +94,48 @@ export function DownloadDialog({ file, onClose }: Props) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md overflow-hidden border-border/60 bg-slate-950/95 text-slate-100">
         <DialogHeader className="text-start">
-          <DialogTitle className="font-display text-xl">{file.name}</DialogTitle>
-          <DialogDescription>انتظر حتى اكتمال العداد ليفتح زر التحميل.</DialogDescription>
+          <DialogTitle className="font-display text-xl font-extrabold uppercase tracking-widest text-orange-500 drop-shadow-[0_0_15px_#f97316]">
+            {file.name}
+          </DialogTitle>
+          <DialogDescription className="text-slate-400">
+            اكتمال العداد سيقوم بفك تشفير رابط التحميل مباشرة.
+          </DialogDescription>
         </DialogHeader>
 
-        {/* Custom Visual Placeholder instead of empty ad box */}
-        <div className="relative flex min-h-[140px] flex-col items-center justify-center rounded-xl border border-border/80 bg-gradient-to-b from-muted/50 to-muted/20 p-6 text-center">
-          <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <Code2 className="h-5 w-5" />
+        {/* Cinematic Animated Slot */}
+        <div className="relative my-4 flex h-44 w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-orange-500/20 bg-gradient-to-b from-slate-900/80 via-slate-950 to-orange-950/10 p-5 shadow-2xl">
+          {/* Animated Scanning Line */}
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="h-full w-full bg-[radial-gradient(#f97316_1px,transparent_1px)] [background-size:16px_16px] opacity-20" />
+            <div className="animate-scanner absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-orange-500 to-transparent shadow-[0_0_15px_#f97316]" />
           </div>
-          <p className="text-sm font-medium text-foreground">تجهيز حزمة الملفات</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {unlocked ? "تم التحقق، الرابط جاهز للتحميل" : "يرجى الانتظار حتى اكتمال المعالجة"}
-          </p>
-          <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-background px-3 py-1 font-mono text-xs font-semibold text-primary shadow-sm border border-border">
-            <Download className="h-3 w-3" />
-            <span>FILE PAYLOAD READY</span>
+
+          <div className="relative z-10 flex flex-col items-center text-center">
+            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-orange-500/30 bg-orange-500/10 shadow-[0_0_20px_-5px_#f97316]">
+              {unlocked ? (
+                <Download className="h-7 w-7 animate-bounce text-orange-400" />
+              ) : (
+                <Cpu className="h-7 w-7 animate-spin text-orange-500" style={{ animationDuration: '6s' }} />
+              )}
+            </div>
+
+            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-orange-400">
+              {unlocked ? "DECRYPTION COMPLETE" : "DECRYPTING PAYLOAD..."}
+            </span>
+
+            <p className="mt-2 text-xs text-slate-300 max-w-xs">
+              {unlocked
+                ? "النظام جاهز. اضغط على الزر أدناه للحصول على الملف."
+                : "جاري تحليل الملف وربطه بسيرفر التحميل الآمن..."}
+            </p>
           </div>
         </div>
 
+        {/* Progress Bar */}
         <div
-          className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+          className="h-2 w-full overflow-hidden rounded-full border border-orange-500/30 bg-slate-900"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
@@ -125,19 +143,19 @@ export function DownloadDialog({ file, onClose }: Props) {
           aria-label="تقدّم التجهيز"
         >
           <div
-            className="bg-flame h-full transition-[width] duration-300 ease-linear"
+            className="h-full bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 transition-[width] duration-300 ease-linear shadow-[0_0_10px_#f97316]"
             style={{ width: `${progress}%` }}
           />
         </div>
 
         {startFailed ? (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm font-semibold text-rose-500">
             تعذّر تحضير التحميل. أغلق النافذة وحاول مرة أخرى.
           </p>
         ) : (
           <Button
             size="lg"
-            className="h-12 w-full text-base font-semibold"
+            className="mt-2 h-12 w-full bg-gradient-to-r from-orange-600 to-orange-500 font-display text-base font-bold text-white shadow-lg shadow-orange-500/20 transition-all hover:brightness-110 active:scale-95"
             disabled={!unlocked || finishMutation.isPending || !ticketId}
             onClick={() => {
               if (ticketId) finishMutation.mutate({ data: { ticketId } });
@@ -145,18 +163,18 @@ export function DownloadDialog({ file, onClose }: Props) {
           >
             {finishMutation.isPending ? (
               <>
-                <Loader2 className="animate-spin" />
-                جارٍ التحضير…
+                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                يتم التوجيه…
               </>
             ) : unlocked ? (
               <>
-                <Download />
-                ابدأ التحميل
+                <Download className="mr-2 h-5 w-5" />
+                تحميل الملف الآن
               </>
             ) : (
               <>
-                <Lock />
-                {readyAt === null ? "جارٍ التحقق…" : `انتظر ${remaining} ثانية`}
+                <Lock className="mr-2 h-5 w-5" />
+                {readyAt === null ? "جارٍ بدء النظام…" : `انتظر ${remaining} ثانية`}
               </>
             )}
           </Button>
