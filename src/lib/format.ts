@@ -1,9 +1,3 @@
-function escapeHtml(text: string): string {
-  const div = document.createElement("div");
-  div.textContent = text;
-  return div.innerHTML;
-}
-
 export function formatBytes(bytes: number): string {
   if (bytes <= 0) return "0 KB";
   const units = ["B", "KB", "MB", "GB"] as const;
