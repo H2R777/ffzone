@@ -35,7 +35,10 @@ export function FileCard({ file, section, eager, onDownload }: Props) {
   }, []);
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-glow">
+    <article
+      onClick={() => speak(`Selected ${file.name}`)}
+      className="flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-glow cursor-pointer"
+    >
       <div className="relative aspect-video bg-muted">
         {file.imageUrl ? (
           <img
@@ -72,7 +75,8 @@ export function FileCard({ file, section, eager, onDownload }: Props) {
         </dl>
         <Button
           className="h-11 w-full text-base font-semibold"
-          onClick={() => {
+          onClick={(e) => {
+            e.stopPropagation();
             speak("Thank you for your patience, please wait 15 seconds");
             onDownload();
           }}
