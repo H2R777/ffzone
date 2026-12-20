@@ -1,3 +1,9 @@
+function escapeHtml(text: string): string {
+  const div = document.createElement("div");
+  div.textContent = text;
+  return div.innerHTML;
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes <= 0) return "0 KB";
   const units = ["B", "KB", "MB", "GB"] as const;
@@ -13,4 +19,13 @@ export function formatBytes(bytes: number): string {
 
 export function formatCount(count: number): string {
   return count.toLocaleString("en-US");
+}
+
+// Safe display: escape user-generated content for HTML rendering.
+// Use like: dangerouslySetInnerHTML={{ __html: escapeHtml(description) }}
+// or when textContent isn't enough (e.g., innerHTML usage).
+export function escapeHtml(text: string): string {
+  const div = document.createElement("div");
+  div.textContent = text;
+  return div.innerHTML;
 }
