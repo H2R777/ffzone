@@ -34,6 +34,16 @@ export function DownloadDialog({ file, onClose }: Props) {
   const [ticketId, setTicketId] = useState<string | null>(null);
   const [startFailed, setStartFailed] = useState(false);
 
+  // دالة النطق الصوتي
+  const speak = (text: string) => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel(); // إيقاف أي نطق سابق
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      window.speechSynthesis.speak(utterance);
+    }
+  };
+
   const startMutation = useMutation({
     mutationFn: start,
     onSuccess: (ticket) => {
@@ -88,6 +98,14 @@ export function DownloadDialog({ file, onClose }: Props) {
     const timer = window.setInterval(tick, 250);
     return () => window.clearInterval(timer);
   }, [readyAt]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   const unlocked = readyAt !== null && remaining === 0;
   const progress = readyAt === null ? 0 : ((SECONDS - remaining) / SECONDS) * 100;
@@ -158,6 +176,7 @@ export function DownloadDialog({ file, onClose }: Props) {
             className="mt-2 h-12 w-full bg-gradient-to-r from-orange-600 to-orange-500 font-display text-base font-bold text-white shadow-lg shadow-orange-500/20 transition-all hover:brightness-110 active:scale-95"
             disabled={!unlocked || finishMutation.isPending || !ticketId}
             onClick={() => {
+              speak("Thank you for your patience, please wait 15 seconds");
               if (ticketId) finishMutation.mutate({ data: { ticketId } });
             }}
           >
