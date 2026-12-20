@@ -130,7 +130,16 @@ function AdminFiles() {
   });
 
   const files = filesQuery.data ?? [];
-  const totalDownloads = files.reduce((sum, file) => sum + file.download_count, 0);
+  // Only count files that have a valid external URL or a known file path.
+// Files with suspicious file_path values are excluded from the total to prevent
+// displaying inflated download counts from potentially malicious uploads.
+const totalDownloads = files
+  .filter(
+    (file) =>
+      !!(file.external_url && file.external_url.startsWith("https://")) ||
+      (file.file_path && file.file_path.startsWith("/")),
+  )
+  .reduce((sum, file) => sum + (file.download_count ?? 0), 0);
 
   return (
     <div className="mt-8">
