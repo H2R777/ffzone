@@ -15,6 +15,13 @@
       "when": 1797662285796,
       "tag": "0001_files_external_link",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797729889196,
+      "tag": "0002_harden_roles_and_download_count",
+      "breakpoints": true
     }
   ]
 }

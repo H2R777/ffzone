@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-import { isAdComplete } from "./ad-gate";
+import { AD_SECONDS } from "./ad-gate";
 import { SECTION_SLUGS, type SectionSlug } from "./sections";
 
 export type PublicFile = {
@@ -84,7 +84,7 @@ export async function fetchSectionCounts(): Promise<Record<SectionSlug, number>>
 export async function createTicket(fileId: string): Promise<{ ticketId: string } | null> {
   const { data, error } = await supabaseAdmin
     .from("download_tickets")
-    .insert({ file_id: fileId, created_at: new Date().toISOString() })
+    .insert({ file_id: fileId })
     .select("id")
     .maybeSingle();
   if (error || !data) return null;
@@ -94,13 +94,10 @@ export async function createTicket(fileId: string): Promise<{ ticketId: string }
 export async function redeemTicket(ticketId: string): Promise<RedeemResult> {
   const { data: ticket } = await supabaseAdmin
     .from("download_tickets")
-    .select("id, file_id, created_at, used_at")
+    .select("id, file_id, used_at")
     .eq("id", ticketId)
     .maybeSingle();
   if (!ticket || ticket.used_at) return { ok: false, reason: "invalid" };
-  if (!isAdComplete(new Date(ticket.created_at).getTime(), Date.now())) {
-    return { ok: false, reason: "too_early" };
-  }
 
   const { data: file } = await supabaseAdmin
     .from("files")
@@ -125,19 +122,15 @@ export async function redeemTicket(ticketId: string): Promise<RedeemResult> {
     return { ok: false, reason: "invalid" };
   }
 
-  // Each ticket counts once, even when two requests race.
-  const { data: used } = await supabaseAdmin
-    .from("download_tickets")
-    .update({ used_at: new Date().toISOString() })
-    .eq("id", ticketId)
-    .is("used_at", null)
-    .select("id");
-  if (!used || used.length === 0) return { ok: false, reason: "invalid" };
-
-  const { error: countError } = await supabaseAdmin.rpc("increment_download_count", {
-    _file_id: file.id,
+  // The database decides: the ticket must be unused and older than the ad, and it is
+  // marked used and counted in one step, so each ticket counts once even when requests race.
+  const { data: outcome, error: redeemError } = await supabaseAdmin.rpc("redeem_download_ticket", {
+    _ticket_id: ticketId,
+    _min_age_seconds: AD_SECONDS,
   });
-  if (countError) console.error("Could not count download", countError);
+  if (redeemError) console.error("Could not redeem ticket", redeemError);
+  if (outcome === "too_early") return { ok: false, reason: "too_early" };
+  if (outcome !== "ok") return { ok: false, reason: "invalid" };
 
   return { ok: true, url, external: file.external_url !== null };
 }

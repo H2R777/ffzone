@@ -121,9 +121,9 @@ export type Database = {
         }
         Returns: boolean
       }
-      increment_download_count: {
-        Args: { _file_id: string }
-        Returns: undefined
+      redeem_download_ticket: {
+        Args: { _min_age_seconds: number; _ticket_id: string }
+        Returns: string
       }
     }
     Enums: {
