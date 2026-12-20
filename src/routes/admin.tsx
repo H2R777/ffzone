@@ -23,8 +23,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { AccountControls, SignInButtons } from "@/integrations/auth/auth-controls";
-import { lovable } from "@/integrations/lovable-client";
+import { AccountControls, SignInForm } from "@/integrations/auth/auth-controls";
+import { useSession } from "@/integrations/auth/use-session";
 import {
   createFile,
   deleteFile,
@@ -38,14 +38,6 @@ import { formatBytes, formatCount } from "@/lib/format";
 import { getSection } from "@/lib/sections";
 
 export const Route = createFileRoute("/admin")({
-  validateSearch: (search: Record<string, unknown>): { error?: string; error_description?: string } => {
-    const error = search["error"];
-    const description = search["error_description"];
-    return {
-      ...(typeof error === "string" ? { error } : {}),
-      ...(typeof description === "string" ? { error_description: description } : {}),
-    };
-  },
   head: () => ({
     meta: [
       { title: "لوحة التحكم | FF Zone" },
@@ -61,8 +53,7 @@ export const Route = createFileRoute("/admin")({
 });
 
 function AdminPage() {
-  const { data: session, isPending } = lovable.auth.useSession();
-  const search = Route.useSearch();
+  const { data: session, isPending } = useSession();
   const userId = session?.user.id;
 
   const adminQuery = useQuery({
@@ -75,7 +66,7 @@ function AdminPage() {
     <div className="mx-auto max-w-4xl px-4 py-8 sm:py-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-extrabold">لوحة التحكم</h1>
-        <AccountControls locale="ar" />
+        <AccountControls />
       </div>
 
       {!session ? (
@@ -83,21 +74,8 @@ function AdminPage() {
           <p className="mt-10 text-muted-foreground">جارٍ التحقق…</p>
         ) : (
           <div className="mt-8 rounded-2xl border border-border bg-card p-6">
-            {search.error && (
-              <p role="alert" className="mb-4 text-sm text-destructive">
-                لم يكتمل تسجيل الدخول.{" "}
-                {search.error === "access_denied"
-                  ? "هذا الحساب غير مسموح له."
-                  : (search.error_description ?? "")}
-              </p>
-            )}
             <p className="mb-4 text-muted-foreground">هذه الصفحة خاصة بمدير الموقع فقط.</p>
-            <SignInButtons
-              locale="ar"
-              callbackURL="/admin"
-              errorCallbackURL="/admin"
-              showSignUp={false}
-            />
+            <SignInForm />
           </div>
         )
       ) : adminQuery.isPending ? (
@@ -196,7 +174,12 @@ function AdminFiles() {
             >
               <div className="size-14 shrink-0 overflow-hidden rounded-lg bg-muted">
                 {file.imageUrl && (
-                  <img src={file.imageUrl} alt="" loading="lazy" className="size-full object-cover" />
+                  <img
+                    src={file.imageUrl}
+                    alt=""
+                    loading="lazy"
+                    className="size-full object-cover"
+                  />
                 )}
               </div>
               <div className="min-w-0">

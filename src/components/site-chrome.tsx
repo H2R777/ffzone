@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
 
-import { lovable } from "@/integrations/lovable-client";
+import { useSession } from "@/integrations/auth/use-session";
 import { SECTIONS } from "@/lib/sections";
 
 export function SiteHeader() {
-  const { data: session } = lovable.auth.useSession();
+  const { data: session } = useSession();
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">

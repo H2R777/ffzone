@@ -12,9 +12,6 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { AuthSessionProvider } from "@lovable.dev/lovable-auth-js";
-import { lovable } from "@/integrations/lovable-client";
-import { loadSession } from "@/integrations/auth/session";
 import { Toaster } from "@/components/ui/sonner";
 import { SiteHeader, SiteFooter } from "@/components/site-chrome";
 
@@ -50,9 +47,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          تعذّر تحميل الصفحة
-        </h1>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">تعذّر تحميل الصفحة</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           حدث خطأ من جهتنا. حاول مرة أخرى أو ارجع إلى الرئيسية.
         </p>
@@ -87,10 +82,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "FF Zone — ملفات فري فاير" },
-      { name: "description", content: "FF Zone: ملفات فري فاير جاهزة للتحميل — 3D، Aim Drag، OBB والمزيد." },
+      {
+        name: "description",
+        content: "FF Zone: ملفات فري فاير جاهزة للتحميل — 3D، Aim Drag، OBB والمزيد.",
+      },
       { name: "author", content: "FF Zone" },
       { property: "og:title", content: "FF Zone — ملفات فري فاير" },
-      { property: "og:description", content: "FF Zone: ملفات فري فاير جاهزة للتحميل — 3D، Aim Drag، OBB والمزيد." },
+      {
+        property: "og:description",
+        content: "FF Zone: ملفات فري فاير جاهزة للتحميل — 3D، Aim Drag، OBB والمزيد.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -109,7 +110,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
   }),
   headers: () => ({ "Cache-Control": "private, no-store" }),
-  beforeLoad: async () => ({ session: await loadSession() }),
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -131,21 +131,19 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient, session } = Route.useRouteContext();
+  const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <AuthSessionProvider client={lovable.auth} session={session}>
-        <div className="flex min-h-screen flex-col">
-          <SiteHeader />
-          <main className="flex-1">
-            <Outlet />
-          </main>
-          <SiteFooter />
-        </div>
-        <Toaster position="top-center" dir="rtl" />
-      </AuthSessionProvider>
+      <div className="flex min-h-screen flex-col">
+        <SiteHeader />
+        <main className="flex-1">
+          <Outlet />
+        </main>
+        <SiteFooter />
+      </div>
+      <Toaster position="top-center" dir="rtl" />
     </QueryClientProvider>
   );
 }
