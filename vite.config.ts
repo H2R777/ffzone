@@ -9,6 +9,25 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
+// On Vercel, the Supabase integration provides NEXT_PUBLIC_* / SUPABASE_* names, not VITE_*.
+// Without this, Vite bakes the committed .env (Lovable Cloud backend) into the browser bundle.
+// Vite gives process.env priority over .env files, so setting these here wins at build time.
+if (process.env.VERCEL) {
+  const env = process.env;
+  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL;
+  const supabaseKey =
+    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    env.SUPABASE_PUBLISHABLE_KEY ||
+    env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    env.SUPABASE_ANON_KEY;
+  const anonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || supabaseKey;
+
+  if (supabaseUrl) env.VITE_SUPABASE_URL = supabaseUrl;
+  if (supabaseKey) env.VITE_SUPABASE_PUBLISHABLE_KEY = supabaseKey;
+  if (anonKey) env.VITE_SUPABASE_ANON_KEY = anonKey;
+  if (env.SUPABASE_PROJECT_REF) env.VITE_SUPABASE_PROJECT_ID = env.SUPABASE_PROJECT_REF;
+}
+
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
