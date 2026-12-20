@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as SectionSlugRouteImport } from './routes/section.$slug'
-import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 import { Route as ApiImageIdRouteImport } from './routes/api/image.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -30,11 +29,6 @@ const SectionSlugRoute = SectionSlugRouteImport.update({
   path: '/section/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
-  id: '/api/auth/$',
-  path: '/api/auth/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiImageIdRoute = ApiImageIdRouteImport.update({
   id: '/api/image/$id',
   path: '/api/image/$id',
@@ -45,14 +39,12 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/section/$slug': typeof SectionSlugRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/image/$id': typeof ApiImageIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/section/$slug': typeof SectionSlugRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/image/$id': typeof ApiImageIdRoute
 }
 export interface FileRoutesById {
@@ -60,29 +52,20 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/section/$slug': typeof SectionSlugRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/image/$id': typeof ApiImageIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    '/' | '/admin' | '/section/$slug' | '/api/auth/$' | '/api/image/$id'
+  fullPaths: '/' | '/admin' | '/section/$slug' | '/api/image/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/section/$slug' | '/api/auth/$' | '/api/image/$id'
-  id:
-    | '__root__'
-    | '/'
-    | '/admin'
-    | '/section/$slug'
-    | '/api/auth/$'
-    | '/api/image/$id'
+  to: '/' | '/admin' | '/section/$slug' | '/api/image/$id'
+  id: '__root__' | '/' | '/admin' | '/section/$slug' | '/api/image/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   SectionSlugRoute: typeof SectionSlugRoute
-  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiImageIdRoute: typeof ApiImageIdRoute
 }
 
@@ -109,13 +92,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SectionSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/auth/$': {
-      id: '/api/auth/$'
-      path: '/api/auth/$'
-      fullPath: '/api/auth/$'
-      preLoaderRoute: typeof ApiAuthSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/image/$id': {
       id: '/api/image/$id'
       path: '/api/image/$id'
@@ -130,7 +106,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   SectionSlugRoute: SectionSlugRoute,
-  ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiImageIdRoute: ApiImageIdRoute,
 }
 export const routeTree = rootRouteImport
