@@ -1,4 +1,5 @@
 import { Download, HardDrive } from "lucide-react";
+import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { PublicFile } from "@/lib/files.server";
@@ -15,6 +16,24 @@ type Props = {
 };
 
 export function FileCard({ file, section, eager, onDownload }: Props) {
+  // دالة النطق الصوتي
+  const speak = (text: string) => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      window.speechSynthesis.speak(utterance);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-glow">
       <div className="relative aspect-video bg-muted">
@@ -51,7 +70,13 @@ export function FileCard({ file, section, eager, onDownload }: Props) {
             <dd>{formatCount(file.downloadCount)} تحميل</dd>
           </div>
         </dl>
-        <Button className="h-11 w-full text-base font-semibold" onClick={onDownload}>
+        <Button
+          className="h-11 w-full text-base font-semibold"
+          onClick={() => {
+            speak("Thank you for your patience, please wait 15 seconds");
+            onDownload();
+          }}
+        >
           <Download />
           تحميل
         </Button>
