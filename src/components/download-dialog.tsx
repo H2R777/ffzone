@@ -12,9 +12,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { AD_SECONDS, secondsLeft } from "@/lib/ad-gate";
 import { finishDownload, startDownload } from "@/lib/files.functions";
 import type { PublicFile } from "@/lib/files.server";
+
+// 5 seconds delay
+const SECONDS = 5;
 
 type Props = {
   file: PublicFile;
@@ -27,7 +29,7 @@ export function DownloadDialog({ file, onClose }: Props) {
   const start = useServerFn(startDownload);
   const finish = useServerFn(finishDownload);
   const [readyAt, setReadyAt] = useState<number | null>(null);
-  const [remaining, setRemaining] = useState(AD_SECONDS);
+  const [remaining, setRemaining] = useState(SECONDS);
   const started = useRef(false);
 
   // Kept in state: the effect below starts the request, and its result must survive a remount.
@@ -42,7 +44,7 @@ export function DownloadDialog({ file, onClose }: Props) {
         return;
       }
       setTicketId(ticket.ticketId);
-      setReadyAt(Date.now() + AD_SECONDS * 1000);
+      setReadyAt(Date.now() + SECONDS * 1000);
     },
     onError: () => setStartFailed(true),
   });
@@ -84,14 +86,14 @@ export function DownloadDialog({ file, onClose }: Props) {
 
   useEffect(() => {
     if (readyAt === null) return;
-    const tick = () => setRemaining(secondsLeft(readyAt, Date.now()));
+    const tick = () => setRemaining(Math.max(0, Math.ceil((readyAt - Date.now()) / 1000)));
     tick();
     const timer = window.setInterval(tick, 250);
     return () => window.clearInterval(timer);
   }, [readyAt]);
 
   const unlocked = readyAt !== null && remaining === 0;
-  const progress = readyAt === null ? 0 : ((AD_SECONDS - remaining) / AD_SECONDS) * 100;
+  const progress = readyAt === null ? 0 : ((SECONDS - remaining) / SECONDS) * 100;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
