@@ -15,6 +15,23 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { SiteHeader, SiteFooter } from "@/components/site-chrome";
 
+// دالة الترحيب بالصوت
+export function useWelcomeSpeech(message = "Welcome to H2R website") {
+  useEffect(() => {
+    const speak = () => {
+      if ('speechSynthesis' in window) {
+        const utterance = new SpeechSynthesisUtterance(message);
+        utterance.lang = 'en-US';
+        window.speechSynthesis.speak(utterance);
+      }
+    };
+
+    // تأخير بسيط باش يضمن أن الصفحة تحملات
+    const timer = setTimeout(speak, 1000);
+    return () => clearTimeout(timer);
+  }, [message]);
+}
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -131,6 +148,9 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  // تفعيل دالة الترحيب الصوتي عند فتح الصفحة
+  useWelcomeSpeech();
 
   return (
     <QueryClientProvider client={queryClient}>
