@@ -1,72 +1,43 @@
 import * as React from "react";
 
-export type DeviceInfo = {
-  type: "PC" | "iOS" | "Android" | "Unknown";
-  os: string;
-  model: string;
-  browser: string;
-};
+import {
+  detectDevice,
+  UNKNOWN_DEVICE,
+  type DeviceInfo,
+  type HighEntropyValues,
+  type NavigatorSnapshot,
+} from "@/lib/device-detect";
 
+export type { DeviceInfo } from "@/lib/device-detect";
+
+// Reads the device from the real browser. Server rendering and the first client render show
+// "Unknown"; the values appear right after mount, so the markup never shows a guess.
 export function useDeviceInfo(): DeviceInfo {
-  const [info, setInfo] = React.useState<DeviceInfo>({
-    type: "Unknown",
-    os: "Unknown",
-    model: "Unknown",
-    browser: "Unknown",
-  });
+  const [info, setInfo] = React.useState<DeviceInfo>(UNKNOWN_DEVICE);
 
   React.useEffect(() => {
-    const ua = navigator.userAgent;
-    // First capture group of the pattern, or undefined when there is no match.
-    const capture = (pattern: RegExp): string | undefined => ua.match(pattern)?.[1];
+    let cancelled = false;
+    const nav = navigator as unknown as NavigatorSnapshot;
 
-    // Detect OS and device type
-    let type: DeviceInfo["type"] = "Unknown";
-    let os = "Unknown";
-    let model = "Unknown";
-    let browser = "Unknown";
+    // Sync pass from the UA string, which every browser has.
+    setInfo(detectDevice(nav));
 
-    // iOS detection
-    if (/iPad|iPhone|iPod/.test(ua)) {
-      type = "iOS";
-      const version = capture(/OS (\d+[_.]\d+[_.]?\d*)/);
-      os = version ? `iOS ${version.replace(/_/g, ".")}` : "iOS";
-      const device = capture(/\((iPhone|iPad|iPod)[^)]*\)/);
-      model = device ?? "iOS Device";
-    }
-    // Android detection
-    else if (/Android/.test(ua)) {
-      type = "Android";
-      const version = capture(/Android (\d+\.?\d*\.?\d*)/);
-      os = version ? `Android ${version}` : "Android";
-      const device = capture(/; ([^)]+)\)/);
-      model = device ? device.trim() : "Android Device";
-    }
-    // Windows/Mac/Linux detection
-    else if (/Windows/.test(ua)) {
-      type = "PC";
-      const version = capture(/Windows NT (\d+\.\d+)/);
-      os = version ? `Windows NT ${version}` : "Windows";
-      model = "PC";
-    } else if (/Macintosh/.test(ua)) {
-      type = "PC";
-      const version = capture(/Mac OS X (\d+[_.]\d+[_.]?\d*)/);
-      os = version ? `macOS ${version.replace(/_/g, ".")}` : "macOS";
-      model = "Mac";
-    } else if (/Linux/.test(ua)) {
-      type = "PC";
-      os = "Linux";
-      model = "PC";
+    // Async pass with Client Hints (Chromium only): exact model, Windows 11, Android version.
+    const getHints = nav.userAgentData?.getHighEntropyValues;
+    if (getHints) {
+      getHints
+        .call(nav.userAgentData, ["model", "platformVersion"])
+        .then((hints: HighEntropyValues) => {
+          if (!cancelled) setInfo(detectDevice(nav, hints));
+        })
+        .catch(() => {
+          // The browser refused the hints. The UA-based result stays.
+        });
     }
 
-    // Browser detection
-    if (/Chrome/.test(ua) && !/Edg/.test(ua)) browser = "Chrome";
-    else if (/Safari/.test(ua) && !/Chrome/.test(ua)) browser = "Safari";
-    else if (/Firefox/.test(ua)) browser = "Firefox";
-    else if (/Edg/.test(ua)) browser = "Edge";
-    else browser = "Unknown";
-
-    setInfo({ type, os, model, browser });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return info;

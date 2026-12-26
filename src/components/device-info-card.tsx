@@ -1,5 +1,6 @@
+import { Globe, Laptop, Smartphone } from "lucide-react";
+
 import { useDeviceInfo } from "@/hooks/use-device-info";
-import { Laptop, Smartphone, Tablet, Globe } from "lucide-react";
 
 export function DeviceInfoCard() {
   const device = useDeviceInfo();
@@ -25,24 +26,30 @@ export function DeviceInfoCard() {
           <p className="text-xs text-muted-foreground">الكشف التلقائي عن النظام والنوع</p>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+      <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
         <div className="rounded-xl border border-border/50 bg-muted/40 p-3">
-          <p className="text-xs text-muted-foreground">نوع الجهاز</p>
-          <p className="mt-1 font-bold">{device.type}</p>
+          <dt className="text-xs text-muted-foreground">نوع الجهاز</dt>
+          <dd className="mt-1 font-bold">{device.type}</dd>
         </div>
         <div className="rounded-xl border border-border/50 bg-muted/40 p-3">
-          <p className="text-xs text-muted-foreground">نظام التشغيل</p>
-          <p className="mt-1 font-bold truncate" title={device.os}>
+          <dt className="text-xs text-muted-foreground">نظام التشغيل</dt>
+          <dd className="mt-1 truncate font-bold" title={device.os}>
             {device.os}
-          </p>
+          </dd>
         </div>
-        <div className="rounded-xl border border-border/50 bg-muted/40 p-3 col-span-2">
-          <p className="text-xs text-muted-foreground">طراز الجهاز</p>
-          <p className="mt-1 font-bold truncate" title={device.model}>
+        <div className="col-span-2 rounded-xl border border-border/50 bg-muted/40 p-3">
+          <dt className="text-xs text-muted-foreground">طراز الجهاز</dt>
+          <dd className="mt-1 truncate font-bold" title={device.model}>
             {device.model}
-          </p>
+          </dd>
         </div>
-      </div>
+        <div className="col-span-2 rounded-xl border border-border/50 bg-muted/40 p-3">
+          <dt className="text-xs text-muted-foreground">المتصفح</dt>
+          <dd className="mt-1 truncate font-bold" title={device.browser}>
+            {device.browser}
+          </dd>
+        </div>
+      </dl>
     </div>
   );
 }
