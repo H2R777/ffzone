@@ -30,3 +30,30 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+### Environment variables
+
+Copy `.env.example` to `.env.local` and fill in the values:
+
+| Name | Used by | Notes |
+| --- | --- | --- |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | Browser | Public values, safe to ship |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Server | Visitor reads and signed links |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server only | Bypasses row-level security. Never expose it to the browser |
+| `LOVABLE_CRON_SECRET` | Server only | Protects cron routes. Previous value kept in `LOVABLE_CRON_SECRET_PREVIOUS` during rotation |
+
+### Checks
+
+```sh
+npm run typecheck   # TypeScript
+npm run lint        # ESLint + Prettier
+npm test            # Vitest
+npm run build       # Production build
+```
+
+CI (`.github/workflows/ci.yml`) runs all four on every push and pull request.
+
+The repository has two lockfiles, `package-lock.json` (used by CI) and `bun.lock`. Use npm so that installs match CI.
+
+Generated files (`src/integrations/supabase/types.ts`, `client.server.ts`, `cloud-audience.ts`, `cron-auth.ts`) are excluded from lint and formatting. Change them through the generator, not by hand.
+

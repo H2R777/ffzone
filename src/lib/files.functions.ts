@@ -12,17 +12,10 @@ export const getSectionCounts = createServerFn({ method: "GET" }).handler(async 
   fetchSectionCounts(),
 );
 
+// Tickets are rate limited per client IP inside createTicket.
 export const startDownload = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ fileId: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    // Try to get userId from session/context; fall back to anonymous
-    let userId: string | undefined;
-    try {
-      const session = context?.session;
-      if (session?.user?.id) userId = session.user.id;
-    } catch {}
-    return createTicket(data.fileId, userId);
-  });
+  .handler(async ({ data }) => createTicket(data.fileId));
 
 export const finishDownload = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ ticketId: z.string().uuid() }).parse(d))

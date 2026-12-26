@@ -20,7 +20,9 @@ export const filesQuery = (section: SectionSlug) =>
         id: row.id,
         name: row.name,
         description: row.description,
-        imageUrl: row.image_path ? `/api/image/${row.id}?v=${encodeURIComponent(row.image_path.slice(0, 8))}` : null,
+        imageUrl: row.image_path
+          ? `/api/image/${row.id}?v=${encodeURIComponent(row.image_path.slice(0, 8))}`
+          : null,
         sizeBytes: Number(row.size_bytes),
         downloadCount: row.download_count,
       }));

@@ -6,7 +6,19 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", ".output", ".vinxi", ".oj-cache"] },
+  // Generated files are owned by the code generator: fix them there, not by hand.
+  {
+    ignores: [
+      "dist",
+      ".output",
+      ".vinxi",
+      ".oj-cache",
+      "src/integrations/supabase/types.ts",
+      "src/integrations/supabase/client.server.ts",
+      "src/integrations/supabase/cloud-audience.ts",
+      "src/integrations/supabase/cron-auth.ts",
+    ],
+  },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],

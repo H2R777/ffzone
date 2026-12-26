@@ -35,7 +35,9 @@ export const Route = createFileRoute("/section/$slug")({
   },
   component: SectionPage,
   errorComponent: () => (
-    <p className="px-4 py-20 text-center text-muted-foreground">تعذّر تحميل الملفات. أعد المحاولة.</p>
+    <p className="px-4 py-20 text-center text-muted-foreground">
+      تعذّر تحميل الملفات. أعد المحاولة.
+    </p>
   ),
   notFoundComponent: () => (
     <div className="px-4 py-20 text-center">

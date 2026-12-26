@@ -17,6 +17,8 @@ export function useDeviceInfo(): DeviceInfo {
 
   React.useEffect(() => {
     const ua = navigator.userAgent;
+    // First capture group of the pattern, or undefined when there is no match.
+    const capture = (pattern: RegExp): string | undefined => ua.match(pattern)?.[1];
 
     // Detect OS and device type
     let type: DeviceInfo["type"] = "Unknown";
@@ -27,29 +29,29 @@ export function useDeviceInfo(): DeviceInfo {
     // iOS detection
     if (/iPad|iPhone|iPod/.test(ua)) {
       type = "iOS";
-      const match = ua.match(/OS (\d+[_\.]\d+[_\.]?\d*)/);
-      os = match ? `iOS ${match[1].replace(/_/g, ".")}` : "iOS";
-      const modelMatch = ua.match(/\((iPhone|iPad|iPod)[^)]*\)/);
-      model = modelMatch ? modelMatch[1] : "iOS Device";
+      const version = capture(/OS (\d+[_.]\d+[_.]?\d*)/);
+      os = version ? `iOS ${version.replace(/_/g, ".")}` : "iOS";
+      const device = capture(/\((iPhone|iPad|iPod)[^)]*\)/);
+      model = device ?? "iOS Device";
     }
     // Android detection
     else if (/Android/.test(ua)) {
       type = "Android";
-      const match = ua.match(/Android (\d+\.?\d*\.?\d*)/);
-      os = match ? `Android ${match[1]}` : "Android";
-      const modelMatch = ua.match(/; ([^)]+)\)/);
-      model = modelMatch ? modelMatch[1].trim() : "Android Device";
+      const version = capture(/Android (\d+\.?\d*\.?\d*)/);
+      os = version ? `Android ${version}` : "Android";
+      const device = capture(/; ([^)]+)\)/);
+      model = device ? device.trim() : "Android Device";
     }
     // Windows/Mac/Linux detection
     else if (/Windows/.test(ua)) {
       type = "PC";
-      const match = ua.match(/Windows NT (\d+\.\d+)/);
-      os = match ? `Windows NT ${match[1]}` : "Windows";
+      const version = capture(/Windows NT (\d+\.\d+)/);
+      os = version ? `Windows NT ${version}` : "Windows";
       model = "PC";
     } else if (/Macintosh/.test(ua)) {
       type = "PC";
-      const match = ua.match(/Mac OS X (\d+[_\.]\d+[_\.]?\d*)/);
-      os = match ? `macOS ${match[1].replace(/_/g, ".")}` : "macOS";
+      const version = capture(/Mac OS X (\d+[_.]\d+[_.]?\d*)/);
+      os = version ? `macOS ${version.replace(/_/g, ".")}` : "macOS";
       model = "Mac";
     } else if (/Linux/.test(ua)) {
       type = "PC";

@@ -34,7 +34,9 @@ export const Route = createFileRoute("/")({
   loader: ({ context }) => context.queryClient.ensureQueryData(sectionCountsQuery),
   component: Index,
   errorComponent: () => (
-    <p className="px-4 py-20 text-center text-muted-foreground">تعذّر تحميل الأقسام. أعد المحاولة.</p>
+    <p className="px-4 py-20 text-center text-muted-foreground">
+      تعذّر تحميل الأقسام. أعد المحاولة.
+    </p>
   ),
   notFoundComponent: () => (
     <p className="px-4 py-20 text-center text-muted-foreground">الصفحة غير موجودة.</p>
@@ -58,7 +60,10 @@ function Index() {
         </p>
       </section>
 
-      <section aria-label="الأقسام" className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+      <section
+        aria-label="الأقسام"
+        className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4"
+      >
         {SECTIONS.map((section, index) => (
           <Link
             key={section.slug}
@@ -94,7 +99,10 @@ function Index() {
       <DeviceInfoCard />
 
       {/* Secondary sections grid - same structure as above */}
-      <section aria-label="الأقسام" className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+      <section
+        aria-label="الأقسام"
+        className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4"
+      >
         {SECTIONS.map((section, index) => (
           <Link
             key={section.slug}

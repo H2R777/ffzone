@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AD_SECONDS } from "@/lib/ad-gate";
 import { finishDownload, startDownload } from "@/lib/files.functions";
 import type { PublicFile } from "@/lib/files.server";
 
@@ -20,8 +21,8 @@ type Props = {
   onClose: () => void;
 };
 
-// 15 seconds required delay
-const SECONDS = 15;
+// Required wait before the download unlocks. Same value the server enforces.
+const SECONDS = AD_SECONDS;
 
 export function DownloadDialog({ file, onClose }: Props) {
   const queryClient = useQueryClient();
@@ -36,10 +37,10 @@ export function DownloadDialog({ file, onClose }: Props) {
 
   // دالة النطق الصوتي
   const speak = (text: string) => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel(); // إيقاف أي نطق سابق
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'en-US';
+      utterance.lang = "en-US";
       window.speechSynthesis.speak(utterance);
     }
   };
@@ -101,7 +102,7 @@ export function DownloadDialog({ file, onClose }: Props) {
 
   useEffect(() => {
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
     };
@@ -135,7 +136,10 @@ export function DownloadDialog({ file, onClose }: Props) {
               {unlocked ? (
                 <Download className="h-7 w-7 animate-bounce text-orange-400" />
               ) : (
-                <Cpu className="h-7 w-7 animate-spin text-orange-500" style={{ animationDuration: '6s' }} />
+                <Cpu
+                  className="h-7 w-7 animate-spin text-orange-500"
+                  style={{ animationDuration: "6s" }}
+                />
               )}
             </div>
 
@@ -176,7 +180,7 @@ export function DownloadDialog({ file, onClose }: Props) {
             className="mt-2 h-12 w-full bg-gradient-to-r from-orange-600 to-orange-500 font-display text-base font-bold text-white shadow-lg shadow-orange-500/20 transition-all hover:brightness-110 active:scale-95"
             disabled={!unlocked || finishMutation.isPending || !ticketId}
             onClick={() => {
-              speak("Thank you for your patience, please wait 15 seconds");
+              speak(`Thank you for your patience, please wait ${SECONDS} seconds`);
               if (ticketId) finishMutation.mutate({ data: { ticketId } });
             }}
           >
