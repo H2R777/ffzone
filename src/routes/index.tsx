@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { SectionIcon } from "@/components/section-icon";
 import { sectionCountsQuery } from "@/lib/files.queries";
 import { SECTIONS } from "@/lib/sections";
+import { DeviceInfoCard } from "@/components/device-info-card";
 
 const TITLE = "FF Zone — ملفات فري فاير جاهزة للتحميل";
 const DESCRIPTION =
@@ -19,6 +20,15 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [
+      {
+        rel: "stylesheet",
+        href: `https://fonts.googleapis.com/css2?family=Changa:wght@500;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap`,
+      },
+      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
     ],
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(sectionCountsQuery),
@@ -72,13 +82,49 @@ function Index() {
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">{section.tagline}</p>
               <p className="mt-3 flex items-center justify-between text-sm">
-                <span className="text-ember">{counts[section.slug]} ملف</span>
+                <span className="text-ember">{counts?.[section.slug] ?? 0} ملف</span>
                 <ArrowLeft className="size-4 text-muted-foreground transition-transform group-hover:-translate-x-1 group-hover:text-primary" />
               </p>
             </div>
           </Link>
         ))}
       </section>
+
+      <DeviceInfoCard />
+
+      <section aria-label="الأقسام" className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+        {SECTIONS.map((section, index) => (
+          <Link
+            key={section.slug}
+            to="/section/$slug"
+            params={{ slug: section.slug }}
+            className="group relative flex min-h-44 flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card p-4 transition-all hover:-translate-y-1 hover:shadow-glow sm:min-h-60 sm:p-6"
+          >
+            <span
+              className="bg-flame absolute -end-10 -top-10 size-28 rotate-12 opacity-20 blur-2xl transition-opacity group-hover:opacity-50"
+              aria-hidden="true"
+            />
+            <div className="flex items-start justify-between">
+              <SectionIcon slug={section.slug} className="size-8 text-primary sm:size-10" />
+              <span className="font-display text-sm text-muted-foreground" dir="ltr">
+                0{index + 1}
+              </span>
+            </div>
+            <div>
+              <h2 className="text-2xl font-extrabold sm:text-3xl" dir="ltr">
+                {section.label}
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">{section.tagline}</p>
+              <p className="mt-3 flex items-center justify-between text-sm">
+                <span className="text-ember">{counts?.[section.slug]} ملف</span>
+                <ArrowLeft className="size-4 text-muted-foreground transition-transform group-hover:-translate-x-1 group-hover:text-primary" />
+              </p>
+            </div>
+          </Link>
+        ))}
+      </section>
+
+      <DeviceInfoCard />
     </div>
   );
 }
