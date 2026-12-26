@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { createClient } from "@supabase/supabase-js";
 
 // Rate limiting: track ticket creation/redeemption per user to prevent abuse.
 // Stores { [userId]: { count: number, resetAt: number } } in memory.
@@ -30,6 +31,7 @@ function checkTicketRateLimit(userId: string): { allowed: boolean; remaining: nu
   return { allowed: true, remaining: TICKET_RATE_LIMIT - entry.count };
 }
 
+
 export type PublicFile = {
   id: string;
   name: string;
@@ -41,6 +43,14 @@ export type PublicFile = {
 
 export type RedeemResult =
   | { ok: true; url: string; external: boolean } | { ok: false; reason: "too_early" | "invalid" };
+
+// Anon (public) client for read operations — works without service role key.
+function getAnonClient() {
+  const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+  if (!url || !key) throw new Error("Missing Supabase env vars");
+  return createClient(url, key);
+}
 
 // Allowed public Supabase project hostnames — prevent open redirects via mismatched env vars.
 const PUBLIC_SUPABASE_HOSTS = new Set(["supabase.co", "supabase.io"]);
@@ -86,7 +96,8 @@ export async function signImageUrl(fileId: string): Promise<string | null> {
 }
 
 export async function fetchFiles(section: SectionSlug): Promise<PublicFile[]> {
-  const { data, error } = await supabaseAdmin
+  const client = getAnonClient();
+  const { data, error } = await client
     .from("files")
     .select("id, name, description, image_path, size_bytes, download_count")
     .eq("section", section)
@@ -111,7 +122,8 @@ export async function fetchFiles(section: SectionSlug): Promise<PublicFile[]> {
 export async function fetchSectionCounts(): Promise<Record<SectionSlug, number>> {
   const counts = await Promise.all(
     SECTION_SLUGS.map(async (slug) => {
-      const { count, error } = await supabaseAdmin
+      const client = getAnonClient();
+      const { count, error } = await client
         .from("files")
         .select("id", { count: "exact", head: true })
         .eq("section", slug);
@@ -181,7 +193,7 @@ export async function redeemTicket(ticketId: string): Promise<RedeemResult> {
 
   const { data: outcome, error: redeemError } = await supabaseAdmin.rpc("redeem_download_ticket", {
     _ticket_id: ticketId,
-    _min_age_seconds: AD_SECONDS,
+    _min_age_seconds: 15,
   });
   if (redeemError) console.error("Could not redeem ticket", redeemError);
   if (outcome === "too_early") return { ok: false, reason: "too_early" };
