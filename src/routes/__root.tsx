@@ -19,9 +19,9 @@ import { SiteHeader, SiteFooter } from "@/components/site-chrome";
 export function useWelcomeSpeech(message = "Welcome to H2R website") {
   useEffect(() => {
     const speak = () => {
-      if ('speechSynthesis' in window) {
+      if ("speechSynthesis" in window) {
         const utterance = new SpeechSynthesisUtterance(message);
-        utterance.lang = 'en-US';
+        utterance.lang = "en-US";
         window.speechSynthesis.speak(utterance);
       }
     };

@@ -1,36 +1,37 @@
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { getRequest } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 
-// Rate limiting: track ticket creation/redeemption per user to prevent abuse.
-// Stores { [userId]: { count: number, resetAt: number } } in memory.
-// In production, replace with a proper rate-limit store (Redis, DB with TTL).
-const ticketRateLimit: Record<string, { count: number; resetAt: number }> = {};
-const TICKET_RATE_LIMIT = 5; // max 5 attempts per window
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { AD_SECONDS } from "@/lib/ad-gate";
+import { SECTION_SLUGS, type SectionSlug } from "@/lib/sections";
+
+// Rate limiting: tickets are created per client IP so one visitor cannot flood the table.
+// The store is in memory, so each server instance keeps its own counts. For a hard limit
+// across instances, move this to a shared store (Redis, or a database table with a TTL).
+const ticketRateLimit = new Map<string, { count: number; resetAt: number }>();
+const TICKET_RATE_LIMIT = 5; // max attempts per window
 const TICKET_RATE_WINDOW_MS = 60 * 1000; // 1-minute window
 
-function checkTicketRateLimit(userId: string): { allowed: boolean; remaining: number } {
+function checkTicketRateLimit(key: string): boolean {
   const now = Date.now();
-  const entry = ticketRateLimit[userId];
+  const entry = ticketRateLimit.get(key);
 
-  if (!entry) {
-    ticketRateLimit[userId] = { count: 1, resetAt: now + TICKET_RATE_WINDOW_MS };
-    return { allowed: true, remaining: TICKET_RATE_LIMIT - 1 };
+  if (!entry || now > entry.resetAt) {
+    ticketRateLimit.set(key, { count: 1, resetAt: now + TICKET_RATE_WINDOW_MS });
+    return true;
   }
-
-  if (now > entry.resetAt) {
-    // Window expired, reset
-    ticketRateLimit[userId] = { count: 1, resetAt: now + TICKET_RATE_WINDOW_MS };
-    return { allowed: true, remaining: TICKET_RATE_LIMIT - 1 };
-  }
-
-  if (entry.count >= TICKET_RATE_LIMIT) {
-    return { allowed: false, remaining: 0 };
-  }
+  if (entry.count >= TICKET_RATE_LIMIT) return false;
 
   entry.count += 1;
-  return { allowed: true, remaining: TICKET_RATE_LIMIT - entry.count };
+  return true;
 }
 
+// Reads the caller's IP from the proxy headers. Returns "unknown" when none is present.
+function clientKey(): string {
+  const headers = getRequest()?.headers;
+  const forwarded = headers?.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return forwarded || headers?.get("x-real-ip") || "unknown";
+}
 
 export type PublicFile = {
   id: string;
@@ -42,34 +43,44 @@ export type PublicFile = {
 };
 
 export type RedeemResult =
-  | { ok: true; url: string; external: boolean } | { ok: false; reason: "too_early" | "invalid" };
+  { ok: true; url: string; external: boolean } | { ok: false; reason: "too_early" | "invalid" };
 
 // Anon (public) client for read operations — works without service role key.
 function getAnonClient() {
   const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+  const key =
+    process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
   if (!url || !key) throw new Error("Missing Supabase env vars");
   return createClient(url, key);
 }
 
 // Allowed public Supabase project hostnames — prevent open redirects via mismatched env vars.
-const PUBLIC_SUPABASE_HOSTS = new Set(["supabase.co", "supabase.io"]);
+const PUBLIC_SUPABASE_DOMAINS = ["supabase.co", "supabase.io"];
+
+function isPublicSupabaseHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return PUBLIC_SUPABASE_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
 
 // Signed links are made with the server's backend address; the browser may need the public one.
 function browserUrl(signedUrl: string): string {
   try {
     const parsed = new URL(signedUrl);
     // Only allow known Supabase hostnames to prevent open redirects
-    if (!PUBLIC_SUPABASE_HOSTS.has(parsed.hostname.toLowerCase())) {
+    if (!isPublicSupabaseHost(parsed.hostname)) {
       console.warn("browserUrl: rejecting unsigned URL from unexpected host", parsed.hostname);
       return signedUrl;
     }
   } catch {
-    // If we can't parse it, return as-is (fallback — should not happen with signed URLs)
+    // If we can't parse it, return as-is (should not happen with signed URLs)
+    return signedUrl;
   }
 
   const serverBase = process.env["SUPABASE_URL"]?.replace(/\/+$/, "");
-  const publicBase = (import.meta.env["VITE_SUPABASE_URL"] as string | undefined)?.replace(/\/+$/, "");
+  const publicBase = (import.meta.env["VITE_SUPABASE_URL"] as string | undefined)?.replace(
+    /\/+$/,
+    "",
+  );
   if (serverBase && publicBase && serverBase !== publicBase && signedUrl.startsWith(serverBase)) {
     return publicBase + signedUrl.slice(serverBase.length);
   }
@@ -120,9 +131,9 @@ export async function fetchFiles(section: SectionSlug): Promise<PublicFile[]> {
 }
 
 export async function fetchSectionCounts(): Promise<Record<SectionSlug, number>> {
+  const client = getAnonClient();
   const counts = await Promise.all(
     SECTION_SLUGS.map(async (slug) => {
-      const client = getAnonClient();
       const { count, error } = await client
         .from("files")
         .select("id", { count: "exact", head: true })
@@ -134,13 +145,9 @@ export async function fetchSectionCounts(): Promise<Record<SectionSlug, number>>
   return Object.fromEntries(counts) as Record<SectionSlug, number>;
 }
 
-export async function createTicket(fileId: string, userId?: string): Promise<{ ticketId: string } | null> {
-  // Rate limit: check per user. If userId is not available (anonymous), fall back
-  // to a per-connection counter. In production, pass the userId from the request context.
-  const anonId = `anonymous-${Date.now()}-${Array.from(crypto.getRandomValues(new Uint8Array(8))).map((b) => b.toString(36)).join("").slice(0, 8)}`;
-  const rate = checkTicketRateLimit(userId ?? anonId);
-  if (!rate.allowed) {
-    console.warn("Rate limit exceeded for user:", userId ?? anonId);
+export async function createTicket(fileId: string): Promise<{ ticketId: string } | null> {
+  if (!checkTicketRateLimit(clientKey())) {
+    console.warn("Rate limit exceeded for client:", clientKey());
     return null;
   }
   const { data, error } = await supabaseAdmin
@@ -153,12 +160,23 @@ export async function createTicket(fileId: string, userId?: string): Promise<{ t
 }
 
 export async function redeemTicket(ticketId: string): Promise<RedeemResult> {
+  // The database decides: the ticket must be unused and older than the ad. It is marked
+  // used and counted in one step, so each ticket counts once even when requests race.
+  // This runs before any link is signed, so a rejected ticket never produces a URL.
+  const { data: outcome, error: redeemError } = await supabaseAdmin.rpc("redeem_download_ticket", {
+    _ticket_id: ticketId,
+    _min_age_seconds: AD_SECONDS,
+  });
+  if (redeemError) console.error("Could not redeem ticket", redeemError);
+  if (outcome === "too_early") return { ok: false, reason: "too_early" };
+  if (outcome !== "ok") return { ok: false, reason: "invalid" };
+
   const { data: ticket } = await supabaseAdmin
     .from("download_tickets")
-    .select("id, file_id, used_at")
+    .select("file_id")
     .eq("id", ticketId)
     .maybeSingle();
-  if (!ticket || ticket.used_at) return { ok: false, reason: "invalid" };
+  if (!ticket) return { ok: false, reason: "invalid" };
 
   const { data: file } = await supabaseAdmin
     .from("files")
@@ -167,44 +185,17 @@ export async function redeemTicket(ticketId: string): Promise<RedeemResult> {
     .maybeSingle();
   if (!file) return { ok: false, reason: "invalid" };
 
-  let url: string;
   if (file.external_url) {
-    url = file.external_url;
-  } else if (file.file_path) {
-    const { data: signed, error: signError } = await supabaseAdmin.storage
-      .from("downloads")
-      .createSignedUrl(file.file_path, 60 * 10, { download: file.file_name ?? true });
-    if (signError || !signed?.signedUrl) {
-      console.error("Could not sign download link", signError);
-      return { ok: false, reason: "invalid" };
-    }
-    url = browserUrl(signed.signedUrl);
-  } else {
+    return { ok: true, url: file.external_url, external: true };
+  }
+  if (!file.file_path) return { ok: false, reason: "invalid" };
+
+  const { data: signed, error: signError } = await supabaseAdmin.storage
+    .from("downloads")
+    .createSignedUrl(file.file_path, 60 * 10, { download: file.file_name ?? true });
+  if (signError || !signed?.signedUrl) {
+    console.error("Could not sign download link", signError);
     return { ok: false, reason: "invalid" };
   }
-
-  // The database decides: the ticket must be unused and older than the ad, and it is
-  // marked used and counted in one step, so each ticket counts once even when requests race.
-  // Validate file size before returning the URL to prevent serving abnormally large files.
-  const MAX_DOWNLOAD_SIZE_BYTES = 100 * 1024 * 1024; // 100MB max
-  // File size is not directly available from the files table via this query.
-  // Rely on Supabase storage bucket size limits instead of computing heuristically.
-  const fileSize = null;
-
-  const { data: outcome, error: redeemError } = await supabaseAdmin.rpc("redeem_download_ticket", {
-    _ticket_id: ticketId,
-    _min_age_seconds: 15,
-  });
-  if (redeemError) console.error("Could not redeem ticket", redeemError);
-  if (outcome === "too_early") return { ok: false, reason: "too_early" };
-  if (outcome !== "ok") return { ok: false, reason: "invalid" };
-
-  // Additional size guard: the signed URL should already be bounded by Supabase storage,
-  // but we double-check the external URL if present.
-  if (file.external_url && !file.file_path) {
-    // External URLs are out of our control — ensure the source is trusted only.
-    // No size check here; the admin should ensure external links are safe.
-  }
-
-  return { ok: true, url, external: file.external_url !== null };
+  return { ok: true, url: browserUrl(signed.signedUrl), external: false };
 }

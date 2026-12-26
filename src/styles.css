@@ -112,7 +112,12 @@
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
-  --gradient-flame: linear-gradient(120deg, oklch(0.84 0.16 85), oklch(0.73 0.19 48) 55%, oklch(0.6 0.22 28));
+  --gradient-flame: linear-gradient(
+    120deg,
+    oklch(0.84 0.16 85),
+    oklch(0.73 0.19 48) 55%,
+    oklch(0.6 0.22 28)
+  );
   --shadow-glow: 0 0 0 1px oklch(0.73 0.19 48 / 35%), 0 18px 40px -18px oklch(0.73 0.19 48 / 55%);
 }
 
@@ -129,7 +134,10 @@
       radial-gradient(60rem 30rem at 85% -10%, oklch(0.73 0.19 48 / 14%), transparent 60%),
       linear-gradient(oklch(1 0 0 / 2.5%) 1px, transparent 1px),
       linear-gradient(90deg, oklch(1 0 0 / 2.5%) 1px, transparent 1px);
-    background-size: auto, 44px 44px, 44px 44px;
+    background-size:
+      auto,
+      44px 44px,
+      44px 44px;
     background-attachment: fixed;
   }
 

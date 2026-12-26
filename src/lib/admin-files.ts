@@ -30,32 +30,46 @@ const ALLOWED_MIME_TYPES = new Set([
   "video/mp4",
 ]);
 
-function isAllowedFileExtension(filename: string): boolean {
-  const ext = filename.slice(filename.lastIndexOf(".").toLowerCase());
-  return ALLOWED_FILE_EXTENSIONS.has(ext.toLowerCase());
+export type AdminFile = Database["public"]["Tables"]["files"]["Row"] & {
+  imageUrl: string | null;
+};
+
+export type FileFormValues = {
+  section: SectionSlug;
+  name: string;
+  description: string;
+  link: string;
+  sizeMb: number;
+  file: File | null;
+  image: File | null;
+};
+
+// Returns the lowercase extension (".zip") or "" when the name has none.
+export function fileExtension(filename: string): string {
+  const match = /\.([A-Za-z0-9]{1,10})$/.exec(filename);
+  return match?.[1] ? `.${match[1].toLowerCase()}` : "";
 }
 
-function isAllowedMimeType(mimeType: string | null): boolean {
-  if (!mimeType) return false;
+function isAllowedFileExtension(filename: string): boolean {
+  return ALLOWED_FILE_EXTENSIONS.has(fileExtension(filename));
+}
+
+// Browsers often send an empty MIME type for .obb files, so the extension decides then.
+function isAllowedMimeType(mimeType: string, filename: string): boolean {
+  if (!mimeType) return isAllowedFileExtension(filename);
   return ALLOWED_MIME_TYPES.has(mimeType.toLowerCase());
 }
 
 function storageKey(file: File): string {
   if (!isAllowedFileExtension(file.name)) {
-    throw new Error(
-      "نوع الملف غير مسموح به. الصوتيات والصور فقط مسموح بها للرفع.",
-    );
+    throw new Error("نوع الملف غير مسموح به. الصوتيات والصور فقط مسموح بها للرفع.");
   }
-  const match = /\.([A-Za-z0-9]{1,10})$/.exec(file.name);
-  const ext = match?.[1] ? `.${match[1].toLowerCase()}` : "";
-  return `${crypto.randomUUID()}${ext}`;
+  return `${crypto.randomUUID()}${fileExtension(file.name)}`;
 }
 
 async function upload(bucket: "downloads" | "file-images", file: File): Promise<string> {
-  if (!isAllowedMimeType(file.type)) {
-    throw new Error(
-      "نوع الملف غير مسموح به. يرجى رفع صور أو ملفات مضغوطة فقط.",
-    );
+  if (!isAllowedMimeType(file.type, file.name)) {
+    throw new Error("نوع الملف غير مسموح به. يرجى رفع صور أو ملفات مضغوطة فقط.");
   }
   const path = storageKey(file);
   const { error } = await supabase.storage
