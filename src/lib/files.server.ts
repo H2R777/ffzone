@@ -126,7 +126,7 @@ export async function createTicket(fileId: string, userId?: string): Promise<{ t
   // Rate limit: check per user. If userId is not available (anonymous), fall back
   // to a per-connection counter. In production, pass the userId from the request context.
   const anonId = `anonymous-${Date.now()}-${Array.from(crypto.getRandomValues(new Uint8Array(8))).map((b) => b.toString(36)).join("").slice(0, 8)}`;
-const rate = checkTicketRateLimit(userId ?? anonId);
+  const rate = checkTicketRateLimit(userId ?? anonId);
   if (!rate.allowed) {
     toast.error("محاولة عديدة، يرجى المحاولة لاحقاً.");
     return null;
