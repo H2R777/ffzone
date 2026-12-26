@@ -128,7 +128,7 @@ export async function createTicket(fileId: string, userId?: string): Promise<{ t
   const anonId = `anonymous-${Date.now()}-${Array.from(crypto.getRandomValues(new Uint8Array(8))).map((b) => b.toString(36)).join("").slice(0, 8)}`;
   const rate = checkTicketRateLimit(userId ?? anonId);
   if (!rate.allowed) {
-    toast.error("محاولة عديدة، يرجى المحاولة لاحقاً.");
+    console.warn("Rate limit exceeded for user:", userId ?? anonId);
     return null;
   }
   const { data, error } = await supabaseAdmin
