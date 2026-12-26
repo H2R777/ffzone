@@ -120,3 +120,17 @@ export function detectDevice(nav: NavigatorSnapshot, hints: HighEntropyValues = 
 
   return { ...UNKNOWN_DEVICE, browser };
 }
+
+// The general device name shown to visitors: iPhone, iPad, Android, PC, and so on.
+export function deviceLabel(device: DeviceInfo): string {
+  switch (device.type) {
+    case "iOS":
+      return device.model; // "iPhone", "iPad" or "iPod touch"
+    case "Android":
+      return "Android";
+    case "PC":
+      return "PC";
+    default:
+      return "Unknown";
+  }
+}

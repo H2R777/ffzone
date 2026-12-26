@@ -1,7 +1,8 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
+import { RefreshCw } from "lucide-react";
 
 import { DownloadDialog } from "@/components/download-dialog";
 import { FileCard } from "@/components/file-card";
@@ -11,9 +12,10 @@ import type { PublicFile } from "@/lib/files.server";
 import { getSection, isSectionSlug } from "@/lib/sections";
 
 export const Route = createFileRoute("/section/$slug")({
-  loader: async ({ context, params }) => {
+  // Only the slug is checked here. The files load in the browser after mount, so a database
+  // outage cannot stop the section page from rendering.
+  loader: ({ params }) => {
     if (!isSectionSlug(params.slug)) throw notFound();
-    await context.queryClient.ensureQueryData(filesQuery(params.slug));
   },
   head: ({ params }) => {
     const section = getSection(params.slug);
@@ -34,11 +36,6 @@ export const Route = createFileRoute("/section/$slug")({
     };
   },
   component: SectionPage,
-  errorComponent: () => (
-    <p className="px-4 py-20 text-center text-muted-foreground">
-      تعذّر تحميل الملفات. أعد المحاولة.
-    </p>
-  ),
   notFoundComponent: () => (
     <div className="px-4 py-20 text-center">
       <p className="text-muted-foreground">هذا القسم غير موجود.</p>
@@ -56,7 +53,19 @@ function SectionPage() {
 }
 
 function SectionFiles({ slug }: { slug: Parameters<typeof filesQuery>[0] }) {
-  const { data: files } = useSuspenseQuery(filesQuery(slug));
+  // Section header comes from the bundled list, so it shows even if the files cannot load.
+  // The files come from the database after mount, with one quick retry.
+  const {
+    data: files,
+    isPending,
+    isError,
+    refetch,
+    isRefetching,
+  } = useQuery({
+    ...filesQuery(slug),
+    retry: 1,
+    retryDelay: 1000,
+  });
   const [active, setActive] = useState<{ file: PublicFile; attempt: number } | null>(null);
   const section = getSection(slug);
 
@@ -79,14 +88,37 @@ function SectionFiles({ slug }: { slug: Parameters<typeof filesQuery>[0] }) {
         </div>
       </div>
 
-      {files.length === 0 ? (
+      {isPending ? (
+        <div className="mt-8 rounded-2xl border border-border px-6 py-16 text-center">
+          <p className="text-sm text-muted-foreground">جارٍ تحميل الملفات…</p>
+        </div>
+      ) : isError ? (
+        <div
+          role="alert"
+          className="ad-stripes mt-8 rounded-2xl border border-dashed border-border px-6 py-16 text-center"
+        >
+          <p className="font-display text-xl font-bold">الملفات غير متاحة حالياً</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            تعذّر الوصول إلى قاعدة البيانات. الأقسام ما زالت تعمل، وستظهر الملفات عند عودة الاتصال.
+          </p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            disabled={isRefetching}
+            className="mt-6 inline-flex items-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-60"
+          >
+            <RefreshCw className={`size-4 ${isRefetching ? "animate-spin" : ""}`} />
+            أعد المحاولة
+          </button>
+        </div>
+      ) : (files ?? []).length === 0 ? (
         <div className="ad-stripes mt-8 rounded-2xl border border-dashed border-border px-6 py-16 text-center">
           <p className="font-display text-xl font-bold">لا توجد ملفات هنا بعد</p>
           <p className="mt-2 text-sm text-muted-foreground">ارجع قريباً، سنضيف ملفات جديدة.</p>
         </div>
       ) : (
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {files.map((file, index) => (
+          {(files ?? []).map((file, index) => (
             <FileCard
               key={file.id}
               file={file}

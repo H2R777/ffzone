@@ -1,7 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { createTicket, fetchFiles, fetchSectionCounts, redeemTicket } from "./files.server";
+import {
+  createTicket,
+  fetchFiles,
+  fetchSectionCounts,
+  getClientIp,
+  redeemTicket,
+} from "./files.server";
 import { SECTION_SLUGS } from "./sections";
 
 export const listFiles = createServerFn({ method: "GET" })
@@ -20,3 +26,6 @@ export const startDownload = createServerFn({ method: "POST" })
 export const finishDownload = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ ticketId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => redeemTicket(data.ticketId));
+
+// The visitor's IP as the server sees it. The browser cannot read its own public address.
+export const getVisitorIp = createServerFn({ method: "GET" }).handler(async () => getClientIp());
