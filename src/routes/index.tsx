@@ -1,11 +1,11 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 
 import { DeviceInfoCard } from "@/components/device-info-card";
 import { SectionIcon } from "@/components/section-icon";
 import { sectionCountsQuery } from "@/lib/files.queries";
-import { SECTIONS } from "@/lib/sections";
+import { SECTIONS, type SectionSlug } from "@/lib/sections";
 
 const TITLE = "FF Zone — ملفات فري فاير جاهزة للتحميل";
 const DESCRIPTION =
@@ -31,21 +31,27 @@ export const Route = createFileRoute("/")({
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
     ],
   }),
-  // Loads the counts during server rendering so the sections appear on the first response.
-  loader: ({ context }) => context.queryClient.ensureQueryData(sectionCountsQuery),
   component: Index,
-  errorComponent: () => (
-    <p className="px-4 py-20 text-center text-muted-foreground">
-      تعذّر تحميل الأقسام. أعد المحاولة.
-    </p>
-  ),
-  notFoundComponent: () => (
-    <p className="px-4 py-20 text-center text-muted-foreground">الصفحة غير موجودة.</p>
-  ),
 });
 
+// Local fallback: the section list is bundled, so the grid renders on the first response even
+// when the live counts are unavailable. Counts are unknown ("…") until the browser fetches them.
+const UNKNOWN_COUNTS: Partial<Record<SectionSlug, number>> = {};
+
 function Index() {
-  const { data: counts } = useSuspenseQuery(sectionCountsQuery);
+  // Runs in the browser after mount. Server rendering never waits for it, so a database
+  // failure cannot take the page down; the grid keeps showing with unknown counts.
+  const { data, isError } = useQuery({
+    ...sectionCountsQuery,
+    retry: 1,
+    retryDelay: 1000,
+  });
+  const counts: Partial<Record<SectionSlug, number>> = data ?? UNKNOWN_COUNTS;
+  const countLabel = (slug: SectionSlug) => {
+    const value = counts[slug];
+    if (value !== undefined) return `${value} ملف`;
+    return isError ? "— ملف" : "… ملف";
+  };
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:py-16">
@@ -88,7 +94,7 @@ function Index() {
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">{section.tagline}</p>
               <p className="mt-3 flex items-center justify-between text-sm">
-                <span className="text-ember">{counts[section.slug] ?? 0} ملف</span>
+                <span className="text-ember">{countLabel(section.slug)}</span>
                 <ArrowLeft className="size-4 text-muted-foreground transition-transform group-hover:-translate-x-1 group-hover:text-primary" />
               </p>
             </div>
