@@ -14,7 +14,15 @@ export const getSectionCounts = createServerFn({ method: "GET" }).handler(async 
 
 export const startDownload = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ fileId: z.string().uuid() }).parse(d))
-  .handler(async ({ data }) => createTicket(data.fileId));
+  .handler(async ({ data, context }) => {
+    // Try to get userId from session/context; fall back to anonymous
+    let userId: string | undefined;
+    try {
+      const session = context?.session;
+      if (session?.user?.id) userId = session.user.id;
+    } catch {}
+    return createTicket(data.fileId, userId);
+  });
 
 export const finishDownload = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ ticketId: z.string().uuid() }).parse(d))

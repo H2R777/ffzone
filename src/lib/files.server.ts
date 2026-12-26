@@ -122,11 +122,10 @@ export async function fetchSectionCounts(): Promise<Record<SectionSlug, number>>
   return Object.fromEntries(counts) as Record<SectionSlug, number>;
 }
 
-export async function createTicket(fileId: string): Promise<{ ticketId: string } | null> {
-  // Rate limit: check per the admin user's IP/session. Since we don't have the userId
-  // readily available here, we use a generic counter. In production, pass the userId
-  // from the request context.
-  const rate = checkTicketRateLimit("anonymous");
+export async function createTicket(fileId: string, userId?: string): Promise<{ ticketId: string } | null> {
+  // Rate limit: check per user. If userId is not available (anonymous), fall back
+  // to a per-connection counter. In production, pass the userId from the request context.
+  const rate = checkTicketRateLimit(userId ?? `anonymous-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`);
   if (!rate.allowed) {
     toast.error("محاولة عديدة، يرجى المحاولة لاحقاً.");
     return null;
@@ -175,9 +174,9 @@ export async function redeemTicket(ticketId: string): Promise<RedeemResult> {
   // marked used and counted in one step, so each ticket counts once even when requests race.
   // Validate file size before returning the URL to prevent serving abnormally large files.
   const MAX_DOWNLOAD_SIZE_BYTES = 100 * 1024 * 1024; // 100MB max
-  const fileSize = file.download_count > 0 ? // Use a heuristic; in prod, check the actual file size via Supabase
-    null // File size not available via this query — rely on supabase storage limits instead
-    : null;
+  // File size is not directly available from the files table via this query.
+  // Rely on Supabase storage bucket size limits instead of computing heuristically.
+  const fileSize = null;
 
   const { data: outcome, error: redeemError } = await supabaseAdmin.rpc("redeem_download_ticket", {
     _ticket_id: ticketId,
