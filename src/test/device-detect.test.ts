@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { detectDevice, UNKNOWN_DEVICE } from "@/lib/device-detect";
+import { deviceLabel, detectDevice, UNKNOWN_DEVICE } from "@/lib/device-detect";
 
 const IPHONE_SAFARI =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1";
@@ -124,5 +124,17 @@ describe("detectDevice", () => {
   it("never reports iOS for a non-Apple device", () => {
     expect(detectDevice({ userAgent: PIXEL_CHROME }).type).not.toBe("iOS");
     expect(detectDevice({ userAgent: WINDOWS_CHROME }).type).not.toBe("iOS");
+  });
+});
+
+describe("deviceLabel", () => {
+  it("names the general device type", () => {
+    expect(deviceLabel(detectDevice({ userAgent: IPHONE_SAFARI }))).toBe("iPhone");
+    expect(deviceLabel(detectDevice({ userAgent: IPAD_DESKTOP_MODE, maxTouchPoints: 5 }))).toBe(
+      "iPad",
+    );
+    expect(deviceLabel(detectDevice({ userAgent: PIXEL_CHROME }))).toBe("Android");
+    expect(deviceLabel(detectDevice({ userAgent: WINDOWS_CHROME }))).toBe("PC");
+    expect(deviceLabel(detectDevice({ userAgent: "" }))).toBe("Unknown");
   });
 });

@@ -26,11 +26,25 @@ function checkTicketRateLimit(key: string): boolean {
   return true;
 }
 
-// Reads the caller's IP from the proxy headers. Returns "unknown" when none is present.
-function clientKey(): string {
+// The caller's IP, read from the proxy headers. Cloudflare sets cf-connecting-ip; other
+// proxies set x-real-ip or x-forwarded-for. Returns null when no header is present.
+export function getClientIp(): string | null {
   const headers = getRequest()?.headers;
-  const forwarded = headers?.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || headers?.get("x-real-ip") || "unknown";
+  const candidates = [
+    headers?.get("cf-connecting-ip"),
+    headers?.get("x-real-ip"),
+    headers?.get("x-forwarded-for")?.split(",")[0],
+  ];
+  for (const candidate of candidates) {
+    const ip = candidate?.trim();
+    if (ip) return ip.slice(0, 64);
+  }
+  return null;
+}
+
+// Rate-limit key: the client IP, or one shared bucket when the IP is unknown.
+function clientKey(): string {
+  return getClientIp() ?? "unknown";
 }
 
 export type PublicFile = {
