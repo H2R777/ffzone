@@ -90,8 +90,10 @@ function Index() {
         ))}
       </section>
 
+      {/* Device info card - its own separate box like the categories */}
       <DeviceInfoCard />
 
+      {/* Secondary sections grid - same structure as above */}
       <section aria-label="الأقسام" className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
         {SECTIONS.map((section, index) => (
           <Link
