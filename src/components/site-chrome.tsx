@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 
 import { useSession } from "@/integrations/auth/use-session";
 import { SECTIONS } from "@/lib/sections";
-import { SiteStatusBar } from "@/components/site-status-bar";
 
 export function SiteHeader() {
   const { data: session } = useSession();
@@ -26,7 +25,6 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <SiteStatusBar />
         {session ? (
           <Link
             to="/admin"
